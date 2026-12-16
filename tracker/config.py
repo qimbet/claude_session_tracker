@@ -102,7 +102,10 @@ class Config:
 
     @property
     def theme_path(self) -> pathlib.Path:
-        return _resolve(self.paths.theme)
+        p = _resolve(self.paths.theme)
+        if (p / "palette.json").is_file():
+            return p
+        return _resolve("vendor/seasonal-theme")  # bundled submodule
 
     @property
     def prompt_flag_path(self) -> pathlib.Path:

@@ -31,7 +31,7 @@ To turn summaries off, with the service running:
 
 Clone to this exact path; the hooks expect it:
 
-    git clone https://github.com/qimbet/claude_session_tracker.git ~/claude-workspace/projects/session-tracker
+    git clone --recurse-submodules https://github.com/qimbet/claude_session_tracker.git ~/claude-workspace/projects/session-tracker
 
 ## Install (user-level, no sudo)
 
@@ -72,8 +72,11 @@ the hooks and CLAUDE.md block. Backups, LEDGER lines and `data/` stay (`--purge`
 
 ## Colours
 
-The UI can read a shared theme from `../seasonal-theme/` (`theme.js`, `palette.json`). That folder is
-not part of this repo; without it, built-in fallback colours are used.
+Colours come from [seasonal-theme](https://github.com/qimbet/seasonal-theme), included as a Git
+submodule in `vendor/seasonal-theme`. A copy in `../seasonal-theme/` takes priority, so several
+tools can share one palette. To get the latest colours:
+
+    git submodule update --remote vendor/seasonal-theme
 
 ## Tests
 

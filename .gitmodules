@@ -1,0 +1,3 @@
+[submodule "vendor/seasonal-theme"]
+	path = vendor/seasonal-theme
+	url = https://github.com/qimbet/seasonal-theme.git

@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from tracker.config import Config, ROOT, load_config
+from tracker.config import Config, PathsCfg, ROOT, load_config
 import helpers
 
 
@@ -87,3 +87,9 @@ class HelperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThemePathTests(unittest.TestCase):
+    def test_falls_back_to_bundled_theme(self):
+        cfg = Config(paths=PathsCfg(theme="/nonexistent/theme"))
+        self.assertTrue((cfg.theme_path / "palette.json").is_file())
