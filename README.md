@@ -1,7 +1,37 @@
 # Claude Session Tracker
 
-Local tracker for running Claude Code sessions: daemon + API (127.0.0.1 only), web UI, GTK window,
-GNOME Shell focus extension, `/snapshot` skill. See `PLAN.md` for the full spec.
+A local board for your running Claude Code sessions. It shows which ones are working or waiting
+for you, brings their terminal window forward, and keeps short notes on what each one did.
+
+It has a background service with a web UI (on 127.0.0.1 only), a GTK window, a GNOME Shell
+extension and a `/snapshot` skill. `PLAN.md` holds the full spec.
+
+## Requirements
+
+Linux only for now.
+
+- GNOME Shell 50 (for the window-focus extension)
+- Python 3.11 or newer, with PyGObject, GTK 4, libadwaita and WebKitGTK 6
+- Claude Code (`claude` on your PATH)
+- Ptyxis terminal
+- systemd user services
+
+## Privacy
+
+Data stays on your machine, with one exception: **tile summaries are on by default.** A shortened
+copy of each session's prompts and replies is sent to Anthropic through your own `claude` CLI
+(Haiku model). This counts against your usage.
+
+To turn summaries off, with the service running:
+
+    curl -X PUT http://127.0.0.1:47821/api/settings -H 'X-Tracker-Client: cli' \
+      -H 'Content-Type: application/json' -d '{"arc_summaries": "0"}'
+
+## Get the code
+
+Clone to this exact path; the hooks expect it:
+
+    git clone https://github.com/qimbet/claude_session_tracker.git ~/claude-workspace/projects/session-tracker
 
 ## Install (user-level, no sudo)
 
@@ -39,6 +69,11 @@ the hooks and CLAUDE.md block. Backups, LEDGER lines and `data/` stay (`--purge`
 
 `snapshots off` removes `config/snapshot-prompts.enabled`; `on` recreates it.
 `doctor` checks prerequisites, installed files, service and API.
+
+## Colours
+
+The UI can read a shared theme from `../seasonal-theme/` (`theme.js`, `palette.json`). That folder is
+not part of this repo; without it, built-in fallback colours are used.
 
 ## Tests
 

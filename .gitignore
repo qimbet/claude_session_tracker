@@ -2,3 +2,7 @@
 data/
 __pycache__/
 *.bak-*
+*.log
+*.db
+*.sqlite*
+.env
