@@ -1,0 +1,6 @@
+{"type":"user","uuid":"u1","parentUuid":null,"timestamp":"2026-11-20T10:00:00.000Z","cwd":"/tmp/demo","gitBranch":"main","sessionId":"11111111-aaaa-4aaa-8aaa-000000000001","isSidechain":false,"message":{"role":"user","content":"Please add a hello function."}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","timestamp":"2026-11-20T10:00:05.000Z","sessionId":"11111111-aaaa-4aaa-8aaa-000000000001","isSidechain":false,"message":{"model":"claude-sonnet-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"Done."}],"usage":{"input_tokens":100,"cache_creation_input_tokens":2000,"cache_read_input_tokens":8000,"output_tokens":50}}}
+{"type":"system","subtype":"turn_duration","uuid":"s1","timestamp":"2026-11-20T10:00:06.000Z","durationMs":6000,"messageCount":2}
+{"type":"ai-title","aiTitle":"Add hello function","sessionId":"11111111-aaaa-4aaa-8aaa-000000000001"}
+{"type":"custom-title","customTitle":"Hello task","sessionId":"11111111-aaaa-4aaa-8aaa-000000000001"}
+{"type":"last-prompt","lastPrompt":"Please add a hello function.","leafUuid":"a1"}

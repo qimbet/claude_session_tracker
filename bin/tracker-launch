@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Register a pending launch with the tracker daemon, then exec claude (same PID)."""
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from tracker.launcher import main  # noqa: E402
+
+main()

@@ -1,0 +1,10 @@
+[Desktop Entry]
+# installed-by: claude-session-tracker
+Type=Application
+Name=Claude Session Tracker
+Comment=Track and focus running Claude Code sessions
+Exec=/usr/bin/python3 @ROOT@/gui/app.py
+Icon=utilities-terminal
+Terminal=false
+StartupWMClass=local.claudeworkspace.SessionTracker
+Categories=Development;Utility;

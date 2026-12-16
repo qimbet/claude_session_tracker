@@ -1,0 +1,17 @@
+# installed-by: claude-session-tracker
+[Unit]
+Description=Claude Session Tracker (local DB + API)
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+ExecStart=/usr/bin/python3 -m tracker.daemon
+Restart=on-failure
+RestartSec=3
+# Deliberately NO NoNewPrivileges/PrivateTmp: spawned terminals (via systemd-run --user --scope)
+# would inherit them (no sudo, private /tmp). Terminals live in their own scope, so restarting
+# this service does not kill them.
+
+[Install]
+WantedBy=default.target

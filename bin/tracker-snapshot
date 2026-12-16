@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""tracker-snapshot CLI (M8). Talks only HTTP to the daemon; saves to an outbox if down."""
+import argparse
+import json
+import os
+import pathlib
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tracker.snapshots.service import resolve_own_session, valid_kind  # noqa: E402
+
+
+def base_url():
+    if os.environ.get("TRACKER_URL"):
+        return os.environ["TRACKER_URL"].rstrip("/")
+    try:
+        from tracker.config import load_config
+        c = load_config()
+        return f"http://{c.server.host}:{c.server.port}"
+    except Exception:
+        return "http://127.0.0.1:47821"
+
+
+def http(method, path, body=None, params=None, timeout=5):
+    url = base_url() + path
+    if params:
+        url += "?" + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "X-Tracker-Client": "cli", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(), r.headers.get("Content-Type", "")
+
+
+def outbox_dir():
+    return pathlib.Path(os.environ.get("TRACKER_OUTBOX") or ROOT / "data" / "outbox")
+
+
+def since_ms(s):
+    if not s:
+        return None
+    import datetime as dt
+    d = dt.datetime.strptime(s, "%Y-%m-%d").replace(tzinfo=dt.timezone.utc)
+    return int(d.timestamp() * 1000)
+
+
+def cmd_save(a):
+    if not valid_kind(a.kind):
+        print(f"error: invalid kind {a.kind!r}", file=sys.stderr)
+        return 2
+    sid = a.session if a.session is not None else resolve_own_session()
+    if not sid:
+        print("error: could not resolve own session; pass --session", file=sys.stderr)
+        return 2
+    text = pathlib.Path(a.file).read_text() if a.file else sys.stdin.read()
+    if not text.strip():
+        print("error: empty summary", file=sys.stderr)
+        return 2
+    body = {"session_id": sid, "title": a.title, "summary_md": text, "kind": a.kind,
+            "tags": [t for t in a.tags.split(",") if t.strip()], "files": a.files or []}
+    try:
+        out, _ = http("POST", "/api/snapshots", body)
+        snap = json.loads(out)
+        print(f"snapshot #{snap.get('snapshot_id')} saved for {snap.get('session_name') or sid[:8]}")
+        return 0
+    except urllib.error.HTTPError as e:
+        print(f"error: daemon rejected snapshot: HTTP {e.code} {e.read().decode()[:200]}",
+              file=sys.stderr)
+        return 1
+    except (urllib.error.URLError, OSError):
+        d = outbox_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / f"{int(time.time() * 1000)}-{os.getpid()}.json"
+        body["created_at"] = int(time.time() * 1000)
+        p.write_text(json.dumps(body))
+        print(f"warning: daemon unreachable; snapshot queued in {p}", file=sys.stderr)
+        return 0
+
+
+def _fetch_items(a, limit):
+    out, _ = http("GET", "/api/snapshots", params={
+        "project": a.project, "q": getattr(a, "q", None), "since": since_ms(a.since),
+        "limit": limit})
+    return json.loads(out).get("items", [])
+
+
+def _daemon_down(e):
+    print(f"error: daemon unreachable ({e})", file=sys.stderr)
+    return 1
+
+
+def cmd_list(a):
+    try:
+        items = _fetch_items(a, a.limit)
+    except (urllib.error.URLError, OSError) as e:
+        return _daemon_down(e)
+    if a.json:
+        print(json.dumps(items, indent=2))
+    else:
+        for s in items:
+            print(f"#{s['snapshot_id']}\t{s.get('project_key')}\t{s['kind']}\t{s['title']}")
+    return 0
+
+
+def cmd_search(a):
+    a.since = None
+    return cmd_list(a)
+
+
+def cmd_digest(a):
+    try:
+        out, _ = http("GET", f"/api/projects/{urllib.parse.quote(a.project, safe='')}/digest",
+                      params={"since": since_ms(a.since), "max_chars": a.max_chars})
+    except (urllib.error.URLError, OSError) as e:
+        return _daemon_down(e)
+    print(out)
+    return 0
+
+
+def cmd_projects(a):
+    try:
+        out, _ = http("GET", "/api/projects")
+    except (urllib.error.URLError, OSError) as e:
+        return _daemon_down(e)
+    items = json.loads(out).get("items", [])
+    if a.json:
+        print(json.dumps(items, indent=2))
+    else:
+        for p in items:
+            print(f"{p['project_key']}\t{p.get('session_count')}\t{p.get('snapshot_count')}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="tracker-snapshot")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("save")
+    s.add_argument("--title", required=True)
+    s.add_argument("--kind", default="manual")
+    s.add_argument("--tags", default="")
+    s.add_argument("--session")
+    s.add_argument("--files", nargs="*")
+    s.add_argument("--file")
+    s.set_defaults(fn=cmd_save)
+    for name, fn in (("list", cmd_list), ("query", cmd_list)):
+        q = sub.add_parser(name)
+        q.add_argument("--project")
+        q.add_argument("--q")
+        q.add_argument("--since")
+        q.add_argument("--limit", type=int, default=20)
+        q.add_argument("--json", action="store_true")
+        q.set_defaults(fn=fn)
+    q = sub.add_parser("search")
+    q.add_argument("q")
+    q.add_argument("--project")
+    q.add_argument("--limit", type=int, default=20)
+    q.add_argument("--json", action="store_true")
+    q.set_defaults(fn=cmd_search)
+    d = sub.add_parser("digest")
+    d.add_argument("--project", required=True)
+    d.add_argument("--since")
+    d.add_argument("--max-chars", type=int, default=20000)
+    d.set_defaults(fn=cmd_digest)
+    p = sub.add_parser("projects")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_projects)
+    a = ap.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

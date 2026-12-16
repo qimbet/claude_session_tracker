@@ -1,0 +1,47 @@
+[server]
+host = "127.0.0.1"
+port = 47821
+
+[paths]
+claude_home = "~/.claude"
+db = "data/tracker.db"
+log = "data/tracker.log"
+
+[scan]
+registry_interval_s = 1.5
+transcript_interval_s = 2.0
+
+[status]
+recent_minutes = 10
+stall_minutes = 6
+tool_stall_minutes = 30
+
+[context]
+default_window = 200000
+compact_advise_pct = 70
+critical_pct = 85
+notice_pct = 50
+snapshot_prompt_pcts = [30, 60, 90]
+
+[context.windows]
+# model-id = tokens, e.g. "claude-opus-5-5[1m]" = 1000000
+
+[retention]
+history_days = 60
+status_history_days = 14
+snapshot_days = 0
+backups_keep = 7
+
+[launch]
+terminal = "ptyxis"
+new_window_args = ["--new-window", "-d", "{cwd}", "--"]
+claude_cmd = "claude"
+
+[focus]
+dbus_dest = "org.gnome.Shell"
+dbus_path = "/org/gnome/Shell/Extensions/SessionTrackerFocus"
+title_match = ["user_name", "custom_title", "ai_title", "registry_name"]
+
+[snapshots]
+prompt_flag_file = "config/snapshot-prompts.enabled"
+auto_away_summary = true

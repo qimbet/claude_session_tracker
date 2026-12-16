@@ -1,0 +1,4 @@
+{"type":"user","uuid":"u1","parentUuid":null,"timestamp":"2026-11-20T12:00:00.000Z","cwd":"/tmp/demo","sessionId":"33333333-cccc-4ccc-8ccc-000000000003","isSidechain":false,"message":{"role":"user","content":"Check usage."}}
+{"type":"assistant","uuid":"a1","parentUuid":"u1","timestamp":"2026-11-20T12:00:02.000Z","sessionId":"33333333-cccc-4ccc-8ccc-000000000003","isSidechain":false,"message":{"model":"claude-sonnet-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":300000,"output_tokens":5}}}
+{"type":"system","subtype":"informational","uuid":"s1","timestamp":"2026-11-20T12:00:10.000Z","content":"Usage limit reached · continuing automatically at 3:10am"}
+{"truncated": 

@@ -1,0 +1,3 @@
+{"uuid": "session-tracker-focus@claude-workspace.local", "name": "Session Tracker Focus",
+ "description": "D-Bus helper for Claude Session Tracker: list and activate windows.",
+ "shell-version": ["50"], "version": 1}

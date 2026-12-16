@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""tracker-ctl: install/uninstall, service control, snapshot switch, doctor (M14)."""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+UNIT = "claude-session-tracker.service"
+FLAG = ROOT / "config" / "snapshot-prompts.enabled"
+USAGE = """usage: tracker-ctl <command>
+  install [--dry-run ...]   run install/install.py (see its --help)
+  uninstall [--dry-run ...] remove installer-created files
+  start | stop | restart    control the systemd user service
+  status                    service + API state
+  logs                      journalctl --user -u service -n 50
+  snapshots on|off|status   toggle the snapshot-prompts feature flag
+  backup [DEST]             consistent copy of the DB (default data/backups/tracker-manual-<ts>.db)
+  doctor                    check prerequisites and installation
+  open                      launch the GUI"""
+
+
+def base_url():
+    if os.environ.get("TRACKER_URL"):
+        return os.environ["TRACKER_URL"].rstrip("/")
+    try:
+        from tracker.config import load_config
+        c = load_config()
+        return f"http://{c.server.host}:{c.server.port}"
+    except Exception:
+        return "http://127.0.0.1:47821"
+
+
+def sysctl(*args):
+    if not shutil.which("systemctl"):
+        print("systemctl not found", file=sys.stderr)
+        return 1
+    return subprocess.run(["systemctl", "--user", *args]).returncode
+
+
+def api_ok():
+    try:
+        with urllib.request.urlopen(base_url() + "/api/health", timeout=2) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def snapshots(arg):
+    if arg == "on":
+        FLAG.touch()
+    elif arg == "off":
+        FLAG.unlink(missing_ok=True)
+    elif arg != "status":
+        print(USAGE, file=sys.stderr)
+        return 2
+    print("snapshots: " + ("on" if FLAG.exists() else "off"))
+    return 0
+
+
+def backup(dest=None):
+    import datetime
+    from tracker.config import load_config
+    from tracker.db.repo import Repo
+    cfg = load_config()
+    if not cfg.db_path.exists():
+        print(f"no database at {cfg.db_path}", file=sys.stderr)
+        return 1
+    dest = pathlib.Path(dest) if dest else (
+        cfg.db_path.parent / "backups" / f"tracker-manual-{datetime.datetime.now():%Y%m%d-%H%M%S}.db")
+    if dest.exists():
+        print(f"refusing to overwrite {dest}", file=sys.stderr)
+        return 1
+    repo = Repo(str(cfg.db_path))
+    try:
+        repo.backup(str(dest))
+    finally:
+        repo.close()
+    print(f"backup written: {dest}")
+    return 0
+
+
+def doctor():
+    from install import install as im
+    p = im.paths()
+    bad = 0
+
+    def line(ok, msg, required=True):
+        nonlocal bad
+        print(("ok    " if ok else ("FAIL  " if required else "warn  ")) + msg)
+        if not ok and required:
+            bad += 1
+
+    line(sys.version_info >= (3, 11), f"python {sys.version.split()[0]} >= 3.11")
+    for t in ("gdbus", "gnome-extensions", "ptyxis", "systemctl"):
+        line(bool(shutil.which(t)), f"{t} on PATH", required=False)
+    try:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        gi.require_version("WebKit", "6.0")
+        line(True, "PyGObject Gtk4/Adw/WebKit6", False)
+    except Exception as e:
+        line(False, f"PyGObject Gtk4/Adw/WebKit6 ({e})", False)
+    line(p["unit"].exists(), f"unit {p['unit']}")
+    line(p["desktop"].exists(), f"launcher {p['desktop']}")
+    line((p["ext"] / "extension.js").exists(), f"extension {p['ext']} (needs re-login + enable)")
+    link = p["skill"]
+    line(link.is_symlink() and pathlib.Path(os.readlink(link)) == ROOT / "skill" / "snapshot", f"skill {link}")
+    line("tracker-hook" in (p["settings"].read_text() if p["settings"].exists() else ""),
+         "hooks in settings.json", False)
+    line("session-tracker:snapshot-prompts BEGIN" in (p["claude_md"].read_text() if p["claude_md"].exists() else ""),
+         "CLAUDE.md block", False)
+    if shutil.which("systemctl"):
+        r = subprocess.run(["systemctl", "--user", "is-active", UNIT], capture_output=True, text=True)
+        line(r.stdout.strip() == "active", f"service active ({r.stdout.strip() or 'unknown'})")
+    line(api_ok(), f"API reachable at {base_url()}", False)
+    print("doctor: " + ("problems found" if bad else "all required checks passed"))
+    return 1 if bad else 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(USAGE)
+        return 0
+    cmd, rest = argv[0], argv[1:]
+    if cmd in ("install", "uninstall"):
+        from install import install as im
+        return im.main([cmd, *rest])
+    if cmd in ("start", "stop", "restart"):
+        return sysctl(cmd, UNIT)
+    if cmd == "status":
+        rc = sysctl("is-active", UNIT)
+        print("api: " + ("up" if api_ok() else "down") + f" ({base_url()})")
+        return rc
+    if cmd == "logs":
+        return subprocess.run(["journalctl", "--user", "-u", UNIT, "-n", "50", "--no-pager"]).returncode
+    if cmd == "snapshots":
+        return snapshots(rest[0] if rest else "status")
+    if cmd == "backup":
+        return backup(rest[0] if rest else None)
+    if cmd == "doctor":
+        return doctor()
+    if cmd == "open":
+        subprocess.Popen([sys.executable, str(ROOT / "gui" / "app.py")], start_new_session=True)
+        return 0
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
