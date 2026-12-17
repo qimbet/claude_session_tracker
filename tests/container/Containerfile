@@ -1,0 +1,16 @@
+# Clean-room check. Build from a folder holding a clone of the repo named "src":
+#   git clone --recurse-submodules <repo> ctx/src && podman build -f ctx/src/tests/container/Containerfile ctx
+FROM registry.fedoraproject.org/fedora:44
+RUN dnf -y -q install python3 python3-gobject gtk4 libadwaita webkitgtk6.0 git-core procps-ng
+RUN useradd -m tester
+USER tester
+ENV HOME=/home/tester
+COPY --chown=tester:tester src /home/tester/claude-workspace/projects/session-tracker
+WORKDIR /home/tester/claude-workspace/projects/session-tracker
+RUN python3 -m unittest discover -s tests
+RUN python3 -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version('Adw','1'); gi.require_version('WebKit','6.0'); from gi.repository import Gtk, Adw, WebKit; print('GUI libraries load')"
+RUN bin/tracker-ctl install --dry-run
+RUN python3 -m tracker.daemon & sleep 4; \
+    for u in / /api/health /api/board /theme/theme.js /theme/palette.json; do \
+      python3 -c "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:47821'+sys.argv[1]); print(sys.argv[1], r.status)" $u || exit 1; \
+    done; kill %1

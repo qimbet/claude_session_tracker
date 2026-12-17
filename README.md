@@ -8,6 +8,8 @@ extension and a `/snapshot` skill. `PLAN.md` holds the full spec.
 
 ## Requirements
 
+See `ENVIRONMENT.md` for versions and the package list.
+
 Linux only for now.
 
 - GNOME Shell 50 (for the window-focus extension)
