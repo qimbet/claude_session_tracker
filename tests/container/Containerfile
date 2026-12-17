@@ -10,7 +10,8 @@ WORKDIR /home/tester/claude-workspace/projects/session-tracker
 RUN python3 -m unittest discover -s tests
 RUN python3 -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version('Adw','1'); gi.require_version('WebKit','6.0'); from gi.repository import Gtk, Adw, WebKit; print('GUI libraries load')"
 RUN bin/tracker-ctl install --dry-run
-RUN python3 -m tracker.daemon & sleep 4; \
+# --network=none: otherwise the build can share the host's network and reach a tracker running there.
+RUN --network=none python3 -m tracker.daemon & pid=$!; sleep 4; kill -0 $pid || exit 1; \
     for u in / /api/health /api/board /theme/theme.js /theme/palette.json; do \
       python3 -c "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:47821'+sys.argv[1]); print(sys.argv[1], r.status)" $u || exit 1; \
-    done; kill %1
+    done; kill $pid
